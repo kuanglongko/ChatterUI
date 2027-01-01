@@ -50,6 +50,14 @@ test('moves store envelopes without modifying their payloads or persistence vers
     expect(mockValues.has('samplerstate-storage')).toBe(false)
 })
 
+test('migrates the legacy network TTS store to the renamed key', () => {
+    const legacy = '{"state":{"provider":"network"},"version":2}'
+    mockValues.set('network-tts-storage', legacy)
+    migrateMMKVKeys(mockStorage)
+    expect(mockValues.get(Storage.NetworkTTS)).toBe(legacy)
+    expect(mockValues.has('network-tts-storage')).toBe(false)
+})
+
 test('preserves false and empty string values using their original types', () => {
     mockValues.set('createdefaultcard', false)
     mockValues.set('summary-settings', '')

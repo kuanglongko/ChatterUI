@@ -20,6 +20,13 @@ const storageOverrides: Partial<
         delete envelope.state.voice
         return JSON.stringify(envelope)
     },
+    // PATCH: network-tts
+    [Storage.NetworkTTS]: (value, includeApiKeys) => {
+        if (includeApiKeys) return value
+        const envelope = JSON.parse(value)
+        if (envelope.state?.config) envelope.state.config.headers = []
+        return JSON.stringify(envelope)
+    },
     [Storage.EngineData]: (value) => {
         const envelope = JSON.parse(value)
         delete envelope.state.lastModel

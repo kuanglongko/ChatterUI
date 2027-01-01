@@ -16,6 +16,7 @@ import { isAudioActive, useAudioState } from '@lib/audio/state'
 import { useChatGenerating } from '@lib/engine/generation/hooks'
 import { Chats } from '@lib/state/chat'
 import { speakMessage } from '@lib/tts/actions'
+import { useNetworkTTSStore } from '@lib/tts/networkSettingsStore'
 import { useTTSSettingsStore } from '@lib/tts/settingsStore'
 import { isTTSActive, useTTSState } from '@lib/tts/state'
 
@@ -23,6 +24,7 @@ const ChatTTS = ({ swipe }: { swipe: ChatSwipe }) => {
     const { t } = useTranslation()
     const enabled = useTTSSettingsStore((state) => state.enabled)
     const hasVoice = useTTSSettingsStore((state) => !!state.voice)
+    const networkProvider = useNetworkTTSStore((state) => state.provider === 'network')
     const active = useTTSState(
         (state) => state.session?.swipeId === swipe.id && isTTSActive(state.session)
     )
@@ -36,7 +38,7 @@ const ChatTTS = ({ swipe }: { swipe: ChatSwipe }) => {
     const pulse = useAnimatedStyle(() => ({ opacity: opacity.value }))
     const audioActive = useAudioState((state) => state.recording || isAudioActive(state.session))
     if (!enabled) return null
-    const disabled = active || generating || !hasVoice || audioActive
+    const disabled = active || generating || (!networkProvider && !hasVoice) || audioActive
     return (
         <Animated.View entering={ZoomIn.duration(200)} exiting={ZoomOut.duration(200)}>
             <Animated.View style={pulse}>

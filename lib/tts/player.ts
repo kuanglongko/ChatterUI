@@ -4,13 +4,17 @@ import { t } from 'i18next'
 import { isAudioActive, useAudioState } from '@lib/audio/state'
 import { Logger } from '@lib/state/logger'
 
+import { useNetworkTTSStore } from './networkSettingsStore'
 import { useTTSSettingsStore } from './settingsStore'
 import { createSpeechTextStream } from './speechText'
 import { isTTSActive, updateTTSSession, useTTSState, type TTSSource } from './state'
+import type { TTSClient } from '../engine/tts/TTSClient'
 
 type Playback = {
     id: number
-    voice: Speech.Voice
+    backend: 'system' | 'network'
+    network?: TTSClient
+    voice?: Speech.Voice
     rate: number
     queue: string[]
     replayChunks: string[]
@@ -18,16 +22,27 @@ type Playback = {
     utteranceId: number
     filter: ReturnType<typeof createSpeechTextStream>
 }
+
+// Loaded lazily so the system-only path does not pull in expo-audio/file-system.
+const createNetworkClient = (): TTSClient => {
+    const module = require('../engine/tts') as typeof import('../engine/tts')
+    return module.getTTSClient()
+}
 let chatVisible = false
 let nextSessionId = 0
 let playback: Playback | undefined
 let stopping: Promise<void> = Promise.resolve()
 
 export const stopTTS = () => {
+    const active = playback
     playback = undefined
     useTTSState.setState({ session: undefined })
-    // A later start must wait until the previous native queue has actually been cleared.
-    stopping = stopping.then(() => Speech.stop()).catch(Logger.stackTrace)
+    // A later start must wait until the previous native/network queue has actually been cleared.
+    stopping = stopping
+        .then(async () => {
+            await Promise.all([Promise.resolve(Speech.stop()), active?.network?.stop()])
+        })
+        .catch(Logger.stackTrace)
     return stopping
 }
 export const enforceTTSPlaybackScope = () => {
@@ -77,10 +92,41 @@ const pump = (id: number) => {
     const utteranceId = ++active.utteranceId
     const valid = () => current(id) && active.playing && active.utteranceId === utteranceId
     updateTTSSession(id, { status: 'speaking', queuedChunks: active.queue.length })
+    if (active.backend === 'network' && active.network) {
+        try {
+            active.network.speak(
+                text,
+                { rate: active.rate },
+                {
+                    onDone: () => {
+                        if (!valid()) return
+                        active.playing = false
+                        const spoken = useTTSState.getState().session?.spokenCharacters ?? 0
+                        updateTTSSession(id, { spokenCharacters: spoken + text.length })
+                        pump(id)
+                    },
+                    onStopped: () => {
+                        if (!valid()) return
+                        active.playing = false
+                        updateTTSSession(id, {
+                            status: 'failed',
+                            queuedChunks: 0,
+                            sourceFinished: true,
+                            error: t('tts.network.failed'),
+                        })
+                        playback = undefined
+                    },
+                }
+            )
+        } catch (error) {
+            fail(id, error)
+        }
+        return
+    }
     try {
         Speech.speak(text, {
-            voice: active.voice.identifier,
-            language: active.voice.language,
+            voice: active.voice?.identifier,
+            language: active.voice?.language,
             rate: active.rate,
             onDone: () => {
                 if (!valid()) return
@@ -118,14 +164,26 @@ export const startTTSSession = (
         (options.automatic && isTTSActive(useTTSState.getState().session))
     )
         return
-    if (!settings.voice) {
+    const network = useNetworkTTSStore.getState().provider === 'network'
+    if (!network && !settings.voice) {
         Logger.warnToast(t('tts.nospeaker'))
         return
+    }
+    let networkClient: TTSClient | undefined
+    if (network) {
+        try {
+            networkClient = createNetworkClient()
+        } catch (error) {
+            Logger.errorToast(t('tts.playbackFailed'), error)
+            return
+        }
     }
     if (!options.automatic) void stopTTS()
     const id = ++nextSessionId
     playback = {
         id: id,
+        backend: network ? 'network' : 'system',
+        network: networkClient,
         voice: settings.voice,
         rate: settings.rate,
         queue: [],

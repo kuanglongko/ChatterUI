@@ -13,6 +13,7 @@ export enum Storage {
     Logs = 'storage-logs',
     Samplers = 'storage-samplers',
     TTS = 'storage-tts-settings',
+    NetworkTTS = 'storage-network-tts',
     AudioSettings = 'storage-audio-settings',
     ColorState = 'storage-themes',
     TagHider = 'storage-hidden-tags',

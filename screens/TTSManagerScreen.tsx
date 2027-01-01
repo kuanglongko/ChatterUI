@@ -11,10 +11,12 @@ import ThemedSwitchRow from '@components/input/ThemedSwitchRow'
 import ThemedTextInput from '@components/input/ThemedTextInput'
 import SettingsPage from '@components/settings/SettingsPage'
 import SectionTitle from '@components/text/SectionTitle'
+import NetworkTTSSection from '@components/views/NetworkTTSSection'
 import { isAudioActive, useAudioState } from '@lib/audio/state'
 import { Logger } from '@lib/state/logger'
 import { Theme } from '@lib/theme/themeManager'
 import { previewSpeech } from '@lib/tts/actions'
+import { useNetworkTTSStore } from '@lib/tts/networkSettingsStore'
 import { useTTSSettingsStore } from '@lib/tts/settingsStore'
 import { groupBy } from '@lib/utils/array'
 
@@ -46,6 +48,7 @@ const TTSManagerScreen = () => {
     const [modelList, setModelList] = useState<Speech.Voice[]>([])
     const languageList: LanguageListItem = groupBy(modelList, 'language')
     const [testAudioText, setTestAudioText] = useState(t('tts.test'))
+    const provider = useNetworkTTSStore((state) => state.provider)
 
     const languages = Object.keys(languageList).sort()
     const voices = languageList[lang] ?? []
@@ -101,6 +104,9 @@ const TTSManagerScreen = () => {
                 onValueChange={setRate}
             />
 
+            {/* PATCH: network-tts */}
+            <NetworkTTSSection />
+
             <SectionTitle style={{ marginTop: 8 }}>
                 {t('tts.language')} ({languages.length})
             </SectionTitle>
@@ -154,7 +160,7 @@ const TTSManagerScreen = () => {
                     label={t('common.actions.test')}
                     variant="secondary"
                     onPress={() => {
-                        if (voice === undefined) {
+                        if (provider !== 'network' && voice === undefined) {
                             Logger.warnToast(t('tts.nospeaker'))
                             return
                         }

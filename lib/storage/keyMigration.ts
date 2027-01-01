@@ -22,6 +22,7 @@ const stringKeys: Record<string, string> = {
     'logstate-storage': Storage.Logs,
     'samplerstate-storage': Storage.Samplers,
     'tts-data-storage': Storage.TTS,
+    'network-tts-storage': Storage.NetworkTTS,
     'audio-settings': Storage.AudioSettings,
     'colorscheme-storage': Storage.ColorState,
     'tag-hider-storage': Storage.TagHider,

@@ -1,15 +1,16 @@
+import { Directory, File } from 'expo-file-system'
+
+import { remapAttachmentUri, manifestSchema } from '../lib/backup/format'
 import { exportPreferences } from '../lib/backup/policy'
-import { AppSettings } from '../lib/constants/appSettings'
-import { Storage } from '../lib/constants/storageKeys'
 import {
     readPreferences,
     writePreferences,
     preferencesSchema,
     type Preferences,
 } from '../lib/backup/preferences'
-import { remapAttachmentUri, manifestSchema } from '../lib/backup/format'
 import { applyPendingRestore } from '../lib/backup/recovery'
-import { Directory, File } from 'expo-file-system'
+import { AppSettings } from '../lib/constants/appSettings'
+import { Storage } from '../lib/constants/storageKeys'
 
 // Simulate files surviving a process restart, including Expo's moveSync URI mutation.
 const mockDisk = new Map<string, string | null>()
@@ -144,6 +145,35 @@ test('default export removes connection keys and device state while retaining co
     expect(
         JSON.parse(exportPreferences(values, true)[Storage.API] as string).state.connections[0].key
     ).toBe('private')
+})
+
+test('default export removes network TTS headers containing API keys', () => {
+    const values = readPreferences(
+        storage({
+            [Storage.NetworkTTS]: envelope({
+                provider: 'network',
+                config: {
+                    urlTemplate: 'http://127.0.0.1:8080/tts?text={{text}}',
+                    headers: ['Authorization: Bearer secret'],
+                },
+            }),
+        })
+    )
+    const exported = exportPreferences(values, false)
+    expect(JSON.parse(exported[Storage.NetworkTTS] as string).state).toEqual({
+        provider: 'network',
+        config: {
+            urlTemplate: 'http://127.0.0.1:8080/tts?text={{text}}',
+            headers: [],
+        },
+    })
+    expect(JSON.parse(values[Storage.NetworkTTS] as string).state.config.headers).toEqual([
+        'Authorization: Bearer secret',
+    ])
+    expect(
+        JSON.parse(exportPreferences(values, true)[Storage.NetworkTTS] as string).state.config
+            .headers
+    ).toEqual(['Authorization: Bearer secret'])
 })
 
 test('media paths move between installations and traversal paths are rejected', () => {
