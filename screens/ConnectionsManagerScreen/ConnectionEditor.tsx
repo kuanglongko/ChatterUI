@@ -20,6 +20,8 @@ import { Logger } from '@lib/state/logger'
 import { Theme } from '@lib/theme/themeManager'
 import { getNestedValue } from '@lib/utils/parsing'
 
+import SessionIdSection from './SessionIdSection'
+
 type ConnectionEditorProps = {
     ref: BottomSheetRef
     originalValues: ConnectionDraft
@@ -312,6 +314,11 @@ const ConnectionEditor = ({
                             numberOfLines={4}
                         />
                     )}
+                    {/* PATCH: session-id */}
+                    <SessionIdSection
+                        values={values}
+                        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+                    />
                 </ScrollView>
                 <BottomSheetControls>
                     {onDelete && (

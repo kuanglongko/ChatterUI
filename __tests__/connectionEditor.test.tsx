@@ -29,6 +29,28 @@ jest.mock('../components/input/MultiDropdownSheet', () => ({
 }))
 jest.mock('../components/views/Alert', () => ({ __esModule: true, default: { alert: jest.fn() } }))
 jest.mock('../lib/state/logger', () => ({ Logger: { errorToast: jest.fn() } }))
+jest.mock('../components/views/Accordion', () => ({
+    __esModule: true,
+    default: ({ label }: { label?: string }) =>
+        label ? require('react').createElement('Accordion', { label }) : null,
+}))
+jest.mock('../components/buttons/ThemedButton', () => ({
+    __esModule: true,
+    default: (props: any) => require('react').createElement('ThemedButton', props),
+}))
+jest.mock('../components/input/HorizontalSelector', () => ({
+    __esModule: true,
+    default: () => null,
+}))
+jest.mock('../components/input/ThemedSwitch', () => ({ __esModule: true, default: () => null }))
+jest.mock('expo-crypto', () => ({ randomUUID: () => 'test-session-id' }))
+jest.mock('../lib/storage/mmkv', () => ({
+    mmkv: { getString: () => undefined, set: jest.fn() },
+    createMMKVStorage: () => ({ getItem: () => null, setItem: jest.fn(), removeItem: jest.fn() }),
+}))
+jest.mock('../lib/state/chat', () => ({
+    Chats: { useChatState: (selector: (state: { id: number }) => unknown) => selector({ id: 1 }) },
+}))
 jest.mock('../lib/theme/themeManager', () => ({
     Theme: {
         useTheme: () => ({

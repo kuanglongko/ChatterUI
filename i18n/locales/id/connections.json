@@ -54,5 +54,19 @@
     "connections.templates.learn": "Pelajari Tentang Template",
     "connections.templates.paste": "Tempel Template",
     "connections.templates.pasteSheetTitle": "Tempel Template Di Sini",
-    "connections.templates.title": "Manajer Template"
+    "connections.templates.title": "Manajer Template",
+    "connections.sessionId.current": "Current Session ID",
+    "connections.sessionId.hint": "Sent as the X-Session-Id header. Stored locally only, never added to the request body.",
+    "connections.sessionId.manualLabel": "Session ID",
+    "connections.sessionId.manualPlaceholder": "Enter a session ID",
+    "connections.sessionId.mode": "Session ID Mode",
+    "connections.sessionId.modes.auto": "Auto",
+    "connections.sessionId.modes.manual": "Manual",
+    "connections.sessionId.modes.off": "Off",
+    "connections.sessionId.none": "Not generated yet",
+    "connections.sessionId.offDescription": "No X-Session-Id header will be sent.",
+    "connections.sessionId.perChat": "Per-chat session ID",
+    "connections.sessionId.perChatDescription": "Generate a separate ID for each chat. When off, every chat shares one ID for this connection.",
+    "connections.sessionId.regenerate": "Regenerate",
+    "connections.sessionId.title": "Session ID"
 }

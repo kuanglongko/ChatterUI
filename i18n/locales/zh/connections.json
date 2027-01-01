@@ -54,5 +54,19 @@
     "connections.templates.learn": "了解模板",
     "connections.templates.paste": "粘贴模板",
     "connections.templates.pasteSheetTitle": "在此处粘贴模板",
-    "connections.templates.title": "模板管理"
+    "connections.templates.title": "模板管理",
+    "connections.sessionId.current": "当前会话 ID",
+    "connections.sessionId.hint": "通过 X-Session-Id 请求头发送。仅保存在本地，不会写入请求体。",
+    "connections.sessionId.manualLabel": "会话 ID",
+    "connections.sessionId.manualPlaceholder": "输入会话 ID",
+    "connections.sessionId.mode": "会话 ID 模式",
+    "connections.sessionId.modes.auto": "自动",
+    "connections.sessionId.modes.manual": "手动",
+    "connections.sessionId.modes.off": "关闭",
+    "connections.sessionId.none": "尚未生成",
+    "connections.sessionId.offDescription": "不会发送 X-Session-Id 请求头。",
+    "connections.sessionId.perChat": "每个聊天独立 ID",
+    "connections.sessionId.perChatDescription": "为每个聊天生成独立的 ID。关闭后，此连接下的所有聊天共用一个 ID。",
+    "connections.sessionId.regenerate": "重新生成",
+    "connections.sessionId.title": "会话 ID"
 }

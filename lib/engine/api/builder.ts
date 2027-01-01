@@ -8,6 +8,7 @@ import { getNestedValue } from '@lib/utils/parsing'
 
 import { APIConfiguration } from './builder.types'
 import { buildRequest, RequestBuilderParams } from './requestBuilder'
+import { getSessionIdHeader } from './SessionId'
 import { createReasoningParser } from '../reasoning/parser'
 import { createStopFilter } from '../stopSequenceFilter'
 
@@ -19,6 +20,9 @@ type DataOutput = {
 }
 
 export interface APIRequestParams extends RequestBuilderParams {
+    // PATCH: session-id
+    // Active chat id, used to resolve a per-chat X-Session-Id and abort state.
+    chatId?: number
     onFinishReason?: (reason: string) => void
     /** Disable when the caller already presents failures through an operation notice. */
     showErrorToast?: boolean
@@ -72,10 +76,17 @@ const sendRemoteRequest = async (
             finish('failed')
             return
         }
-        const header: Record<string, string> = {}
+        let header: Record<string, string> = {}
         if (apiConfig.features.useKey) {
             if (apiConfig.name === 'Claude') header['anthropic-version'] = CLAUDE_VERSION
             header[apiConfig.request.authHeader] = apiConfig.request.authPrefix + apiValues.key
+        }
+        // PATCH: session-id
+        // Single injection point for every generation request (chat, title,
+        // regenerate, continue). Empty object = header omitted entirely.
+        const sessionIdHeader = getSessionIdHeader(apiValues, params.chatId)
+        if (Object.keys(sessionIdHeader).length > 0) {
+            header = { ...header, ...sessionIdHeader }
         }
         const parseOutput = (
             event: unknown,
