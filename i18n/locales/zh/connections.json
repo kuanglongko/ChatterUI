@@ -68,5 +68,10 @@
     "connections.sessionId.perChat": "每个聊天独立 ID",
     "connections.sessionId.perChatDescription": "为每个聊天生成独立的 ID。关闭后，此连接下的所有聊天共用一个 ID。",
     "connections.sessionId.regenerate": "重新生成",
-    "connections.sessionId.title": "会话 ID"
+    "connections.sessionId.title": "会话 ID",
+    "connections.abortEndpoint.description": "启用后，停止生成时会在断开本地连接前发送 POST /v1/abort。失败会被忽略。",
+    "connections.abortEndpoint.label": "使用 /v1/abort 端点停止生成",
+    "connections.abortEndpoint.title": "Abort 端点",
+    "connections.abortEndpoint.urlHint": "Abort 地址：{{url}}",
+    "connections.abortEndpoint.urlInvalid": "无法从补全地址推导出 abort URL。"
 }

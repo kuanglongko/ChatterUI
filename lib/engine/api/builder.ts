@@ -6,6 +6,7 @@ import { StreamFetch } from '@lib/engine/streamFetch'
 import { Logger } from '@lib/state/logger'
 import { getNestedValue } from '@lib/utils/parsing'
 
+import { sendAbortRequest } from './AbortEndpoint'
 import { APIConfiguration } from './builder.types'
 import { buildRequest, RequestBuilderParams } from './requestBuilder'
 import { getSessionIdHeader } from './SessionId'
@@ -161,7 +162,16 @@ export async function executeRequest(params: APIRequestParams) {
             throw new Error(`Generation ${outcome.reason}`)
         }
     } catch (error) {
-        if (params.signal.aborted) await params.onCancel?.()
+        if (params.signal.aborted) {
+            // PATCH: abort-support
+            // Fire-and-forget first, then drop the local connection as before.
+            sendAbortRequest({
+                apiConfig: params.apiConfig,
+                apiValues: params.apiValues,
+                chatId: params.chatId,
+            })
+            await params.onCancel?.()
+        }
         throw error
     }
     await params.onComplete()

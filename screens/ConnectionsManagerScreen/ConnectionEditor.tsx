@@ -20,6 +20,7 @@ import { Logger } from '@lib/state/logger'
 import { Theme } from '@lib/theme/themeManager'
 import { getNestedValue } from '@lib/utils/parsing'
 
+import AbortEndpointSection from './AbortEndpointSection'
 import SessionIdSection from './SessionIdSection'
 
 type ConnectionEditorProps = {
@@ -314,6 +315,11 @@ const ConnectionEditor = ({
                             numberOfLines={4}
                         />
                     )}
+                    {/* PATCH: abort-support */}
+                    <AbortEndpointSection
+                        values={values}
+                        onChange={(patch) => setValues((current) => ({ ...current, ...patch }))}
+                    />
                     {/* PATCH: session-id */}
                     <SessionIdSection
                         values={values}

@@ -68,5 +68,10 @@
     "connections.sessionId.perChat": "Per-chat session ID",
     "connections.sessionId.perChatDescription": "Generate a separate ID for each chat. When off, every chat shares one ID for this connection.",
     "connections.sessionId.regenerate": "Regenerate",
-    "connections.sessionId.title": "Session ID"
+    "connections.sessionId.title": "Session ID",
+    "connections.abortEndpoint.description": "When enabled, stopping generation also sends POST /v1/abort before the local connection is closed. Failures are ignored.",
+    "connections.abortEndpoint.label": "Use /v1/abort to stop generation",
+    "connections.abortEndpoint.title": "Abort Endpoint",
+    "connections.abortEndpoint.urlHint": "Abort URL: {{url}}",
+    "connections.abortEndpoint.urlInvalid": "Could not derive an abort URL from the completion URL."
 }
