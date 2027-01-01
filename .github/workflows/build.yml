@@ -1,43 +1,147 @@
-name: Build Workflow
+name: Build Android APK
 
 on:
     push:
-        branches: [master, dev]
+        branches:
+            - master
         paths-ignore:
-            - "**/README.md"
-            - "docs/**"
-            - "**/docs/**"
-            - ".github/ISSUE_TEMPLATE/**"
+            - 'README.md'
+            - '.github/ISSUE_TEMPLATE/*'
+    workflow_dispatch:
 
-permissions: {}
+concurrency:
+    group: android-build
+    cancel-in-progress: true
 
 jobs:
-    trigger-build:
+    build-android:
+        name: Build Android APK (release, prebuilt llama libs)
         runs-on: ubuntu-latest
-        timeout-minutes: 5
         steps:
-            - name: Connect Tailscale
-              uses: tailscale/github-action@v4
-              with:
-                  oauth-client-id: ${{ secrets.TS_OAUTH_CLIENT_ID }}
-                  oauth-secret: ${{ secrets.TS_OAUTH_SECRET }}
-                  tags: tag:chatterui-cd
+            - name: Checkout source
+              uses: actions/checkout@v4
 
-            - name: Queue APKB build
-              shell: bash
+            - name: Set up Node.js
+              uses: actions/setup-node@v4
+              with:
+                  node-version: '22'
+                  cache: 'npm'
+
+            - name: Set up JDK 17
+              uses: actions/setup-java@v4
+              with:
+                  distribution: 'temurin'
+                  java-version: '17'
+
+            - name: Set up Gradle
+              uses: gradle/actions/setup-gradle@v4
+
+            - name: Install JS dependencies
+              run: npm ci
               env:
-                  TS_BUILD_SERVICE_API: ${{ secrets.TS_BUILD_SERVICE_API }}
-                  BUILD_SERVICE_KEY: ${{ secrets.BUILD_SERVICE_KEY }}
+                  EXPO_NO_TELEMETRY: '1'
+                  # We inject the pinned/patched arm64-v8a artifacts below instead
+                  # of downloading upstream's release tarball during postinstall.
+                  RNLLAMA_SKIP_POSTINSTALL: '1'
+
+            - name: Verify pinned prebuilt llama.cpp native libs
+              working-directory: prebuilt/rnllama
+              run: sha256sum -c SHA256SUMS
+
+            - name: Inject prebuilt llama.cpp native libs
+              # cui-llama.rn links prebuilt libs from jniLibs/<ABI>/ when
+              # rnllamaBuildFromSource is OFF (default), compiling only the small
+              # JNI wrappers. The Hexagon HTP skeletons are shipped in the npm
+              # package's bin/arm64-v8a directory and copied by the Expo prebuild
+              # plugin / Gradle sync task.
               run: |
-                  set -euo pipefail
-                  : "${TS_BUILD_SERVICE_API:?Set the TS_BUILD_SERVICE_API repository secret}"
-                  : "${BUILD_SERVICE_KEY:?Set the BUILD_SERVICE_KEY repository secret}"
-                  payload="$(jq -cn --arg branch "$GITHUB_REF_NAME" --arg sha "$GITHUB_SHA" \
-                    '{branch: $branch, sha: $sha}')"
-                  curl --fail --silent --show-error \
-                    --connect-timeout 10 --max-time 60 \
-                    --output /dev/null \
-                    -H "Authorization: Bearer $BUILD_SERVICE_KEY" \
-                    -H 'Content-Type: application/json' \
-                    --data-binary "$payload" "$TS_BUILD_SERVICE_API"
-                  echo "Build queued in APKB. Check the dashboard for its result."
+                  set -e
+                  RN_DIR="node_modules/cui-llama.rn"
+                  test -d "$RN_DIR" || { echo "cui-llama.rn not installed"; exit 1; }
+
+                  JNI_DIR="$RN_DIR/android/src/main/jniLibs/arm64-v8a"
+                  mkdir -p "$JNI_DIR"
+                  cp -v prebuilt/rnllama/arm64-v8a/*.so "$JNI_DIR/"
+
+                  HTP_DIR="$RN_DIR/bin/arm64-v8a"
+                  ls -lh "$HTP_DIR"/libggml-htp-*.so
+
+                  echo "--- injected jniLibs ---"
+                  ls -lh "$JNI_DIR"
+
+            - name: Generate native Android project
+              run: npx expo prebuild --platform android --clean
+              env:
+                  EXPO_NO_TELEMETRY: '1'
+                  CI: '1'
+
+            - name: Tune Gradle for CI
+              working-directory: android
+              run: |
+                  set -e
+                  # Force prebuilt-library mode and single ABI.
+                  if grep -q '^rnllamaBuildFromSource=' gradle.properties; then
+                    sed -i 's/^rnllamaBuildFromSource=.*/rnllamaBuildFromSource=false/' gradle.properties
+                  else
+                    echo 'rnllamaBuildFromSource=false' >> gradle.properties
+                  fi
+                  if grep -q '^reactNativeArchitectures=' gradle.properties; then
+                    sed -i 's/^reactNativeArchitectures=.*/reactNativeArchitectures=arm64-v8a/' gradle.properties
+                  else
+                    echo 'reactNativeArchitectures=arm64-v8a' >> gradle.properties
+                  fi
+                  # R8 minification can OOM/hang on the free runner with these large
+                  # native libs; disable minify + resource shrinking for CI.
+                  for k in android.enableProguardInReleaseBuilds android.enableShrinkResourcesInReleaseBuilds; do
+                    if grep -q "^${k}=" gradle.properties; then
+                      sed -i "s/^${k}=.*/${k}=false/" gradle.properties
+                    else
+                      echo "${k}=false" >> gradle.properties
+                    fi
+                  done
+                  if grep -q '^org.gradle.jvmargs=' gradle.properties; then
+                    sed -i 's/^org.gradle.jvmargs=.*/org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8/' gradle.properties
+                  else
+                    echo 'org.gradle.jvmargs=-Xmx5g -XX:MaxMetaspaceSize=1g -Dfile.encoding=UTF-8' >> gradle.properties
+                  fi
+                  echo "--- effective gradle.properties ---"
+                  grep -iE 'rnllama|reactNativeArchitectures|proguard|shrink|jvmargs' gradle.properties
+
+            - name: Build release APK
+              working-directory: android
+              run: |
+                  chmod +x ./gradlew
+                  # Command-line -P wins over gradle.properties, so CMake cannot
+                  # silently fall back to a source build.
+                  ./gradlew assembleRelease -PrnllamaBuildFromSource=false --no-daemon
+
+            - name: Verify prebuilt llama libs landed in the APK
+              run: |
+                  set -e
+                  APK=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+                  test -n "$APK"
+                  for n in librnllama.so librnllama_v8_2_dotprod.so \
+                           librnllama_v8_2_dotprod_i8mm.so \
+                           librnllama_v8_2_dotprod_i8mm_hexagon_opencl.so; do
+                    got=$(unzip -p "$APK" "lib/arm64-v8a/$n" | sha256sum | cut -d' ' -f1)
+                    want=$(sha256sum "prebuilt/rnllama/arm64-v8a/$n" | cut -d' ' -f1)
+                    if [ "$got" != "$want" ]; then
+                      echo "::error::$n in APK does not match prebuilt/rnllama/arm64-v8a"
+                      exit 1
+                    fi
+                    echo "ok $n"
+                  done
+                  unzip -p "$APK" lib/arm64-v8a/librnllama_v8_2_dotprod_i8mm_hexagon_opencl.so \
+                    | strings | grep -q 'ggml-hex' \
+                    || { echo "::error::hexagon backend missing from APK"; exit 1; }
+                  unzip -l "$APK" | grep -q 'assets/ggml-hexagon/libggml-htp-v85.so' \
+                    || { echo "::error::hexagon HTP assets missing from APK"; exit 1; }
+                  echo "hexagon backend and HTP assets present"
+
+            - name: Upload APK artifact
+              uses: actions/upload-artifact@v4
+              with:
+                  name: chatterui-android-apk
+                  path: android/app/build/outputs/apk/release/*.apk
+                  if-no-files-found: error
+                  retention-days: 30
